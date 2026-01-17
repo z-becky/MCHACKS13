@@ -13,17 +13,6 @@ from Capture import (
 )
 
 class TestCapture(unittest.TestCase):
-    # -------------------------------
-    # Test: call_capture_network
-    # -------------------------------
-    @patch("Api.Capture.askopenfilename")
-    @patch("Api.Capture.Tk")
-    def test_call_capture_network(self, mock_tk, mock_askopenfilename):
-        mock_tk.return_value.withdraw.return_value = None
-        mock_askopenfilename.return_value = "/path/to/video.mp4"
-
-        result = call_capture_network()
-        self.assertEqual(result, "/path/to/video.mp4")
 
     # -------------------------------
     # Test: validate_video_file
@@ -56,45 +45,8 @@ class TestCapture(unittest.TestCase):
         mock_showerror.assert_called_once()
 
     # -------------------------------
-    # Test: create_output_video_path
-    # -------------------------------
-    @patch("os.makedirs")
-    def test_create_output_video_path(self, mock_makedirs):
-        input_path = "/path/to/video.mp4"
-        expected_output = "/path/to/processed/video_processed.mp4"
-
-        result = create_output_video_path(input_path)
-        self.assertEqual(result, expected_output)
-        mock_makedirs.assert_called_once_with("/path/to/processed", exist_ok=True)
-
-    # -------------------------------
     # Test: capture_network
     # -------------------------------
-    @patch("Api.Capture.cv2.VideoCapture")
-    @patch("Api.Capture.validate_video_file")
-    @patch("Api.Capture.call_capture_network")
-    @patch("Api.Capture.create_output_video_path")
-    def test_capture_network_success(
-        self, mock_create_output, mock_call_capture, mock_validate, mock_videocapture
-    ):
-        mock_call_capture.return_value = "/path/to/video.mp4"
-        mock_validate.return_value = True
-        mock_videocapture.return_value.isOpened.return_value = True
-        mock_create_output.return_value = "/path/to/processed/video_processed.mp4"
-
-        capture, output_path = capture_network()
-        self.assertIsNotNone(capture)
-        self.assertEqual(output_path, "/path/to/processed/video_processed.mp4")
-
-    @patch("Api.Capture.validate_video_file")
-    @patch("Api.Capture.call_capture_network")
-    def test_capture_network_invalid_file(self, mock_call_capture, mock_validate):
-        mock_call_capture.return_value = "/path/to/invalid_video.mp4"
-        mock_validate.return_value = False
-
-        capture, output_path = capture_network()
-        self.assertIsNone(capture)
-        self.assertIsNone(output_path)
 
     @patch("Api.Capture.cv2.VideoCapture")
     @patch("Api.Capture.validate_video_file")

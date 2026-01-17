@@ -2,39 +2,88 @@ import cv2
 import os
 from tkinter import Tk
 from tkinter.filedialog import askopenfilename
+from tkinter import messagebox
 
+# -------------------------------
+# Configuration
+# -------------------------------
 MAX_FILE_SIZE_MB = 500
 MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024
+SUPPORTED_FORMATS = "*.mp4"
 
-# create a function to let the user select a video file
+# -------------------------------
+# File Picker
+# -------------------------------
 def call_capture_network():
-    # Hide the root Tkinter window
     root = Tk()
     root.withdraw()
-    # Open file dialog to select a video file
-    video_path = askopenfilename(title="Select a video file", filetypes=[("Video files", "*.mp4")])
+
+    video_path = askopenfilename(
+        title="Select a video file",
+        filetypes=[("Video files", SUPPORTED_FORMATS)]
+    )
+
+    root.destroy()
     return video_path
 
-# create a function to capture video from the selected file
+# -------------------------------
+# Output Path Creation
+# -------------------------------
+def create_output_video_path(input_path):
+    base_dir = os.path.dirname(input_path)
+    name, ext = os.path.splitext(os.path.basename(input_path))
+
+    output_dir = os.path.join(base_dir, "processed")
+    os.makedirs(output_dir, exist_ok=True)
+
+    return os.path.join(output_dir, f"{name}_processed{ext}")
+
+# -------------------------------
+# Video Capture
+# -------------------------------
 def capture_network():
     selected_network = call_capture_network()
 
-    # Check if a file was selected
     if not selected_network:
         print("No video file selected.")
-        return None
+        return None, None
 
-    # Check file size
-    file_size = os.path.getsize(selected_network)
-    if file_size > MAX_FILE_SIZE_BYTES:
-        print("Error: Video file is larger than 500 MB.")
-        return None
+    if os.path.getsize(selected_network) > MAX_FILE_SIZE_BYTES:
+        messagebox.showerror(
+            "File too large",
+            "The selected video exceeds 500 MB.\nPlease choose a smaller file."
+        )
+        return None, None
 
     capture = cv2.VideoCapture(selected_network)
-
-    #Error handling for video capture
     if not capture.isOpened():
         print("Error: Could not open video file.")
-        return None
+        return None, None
 
-    return capture
+    output_path = create_output_video_path(selected_network)
+    return capture, output_path
+
+# -------------------------------
+# Example Usage
+# -------------------------------
+if __name__ == "__main__":
+    cap, output_path = capture_network()
+
+    if cap:
+        print("Video loaded successfully.")
+        print("Output will be saved to:")
+        print(output_path)
+
+        while cap.isOpened():
+            ret, frame = cap.read()
+            if not ret:
+                break
+
+            cv2.imshow("Video Preview", frame)
+
+            if cv2.waitKey(1) & 0xFF == ord("q"):
+                break
+
+        cap.release()
+      
+    cv2.destroyAllWindows()

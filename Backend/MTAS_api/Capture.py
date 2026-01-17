@@ -62,28 +62,3 @@ def capture_network():
 
     output_path = create_output_video_path(selected_network)
     return capture, output_path
-
-# -------------------------------
-# Example Usage
-# -------------------------------
-if __name__ == "__main__":
-    cap, output_path = capture_network()
-
-    if cap:
-        print("Video loaded successfully.")
-        print("Output will be saved to:")
-        print(output_path)
-
-        while cap.isOpened():
-            ret, frame = cap.read()
-            if not ret:
-                break
-
-            cv2.imshow("Video Preview", frame)
-
-            if cv2.waitKey(1) & 0xFF == ord("q"):
-                break
-
-        cap.release()
-      
-    cv2.destroyAllWindows()

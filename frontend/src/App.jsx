@@ -43,7 +43,7 @@ export default function App() {
 
       <main className="flex-1 w-full flex overflow-hidden">
         {/* Left: Upload Zone */}
-        <div className="w-1/2 h-full flex items-center justify-center">
+        <div className="w-full h-full flex items-center justify-center">
           <div
             className={`w-11/12 max-w-xl h-3/4 rounded-lg flex flex-col items-center justify-center border-2 border-dashed p-6 transition-colors ${dragOver ? 'border-blue-400 bg-blue-50' : 'border-gray-300 bg-white'}`}
             onDragOver={(e) => { e.preventDefault(); setDragOver(true) }}
@@ -79,7 +79,7 @@ export default function App() {
         </div>
 
         {/* Right: Output Zone */}
-        <div className="w-1/2 h-full flex items-center justify-center bg-gray-50">
+        <div className="w-0 h-full flex items-center justify-center bg-gray-50">
           <div className="w-11/12 max-w-3xl h-3/4 bg-white rounded-lg shadow-md flex items-center justify-center p-4">
             {videoSrc ? (
               <video

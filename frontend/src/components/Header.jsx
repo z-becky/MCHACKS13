@@ -9,14 +9,33 @@ export default function Header() {
                 <img src="/images/logo.png" alt="MTASolulu Logo" className="h-10 w-auto object-contain" />
             </div>
             <div className="ml-auto flex items-center gap-4">
-                <Link to="/" className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-[#FF6600] transition">
-                    Main
-                </Link>
-                <Link to="/test" className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-[#FF6600] transition">
-                    Test Page
-                </Link>
-                <span className="text-xs font-medium px-2 py-1 bg-green-100 text-green-700 rounded-full">System Ready</span>
-            </div>
+    <div className="ml-auto flex items-center gap-4">
+    <Link
+        to="/"
+        className="px-5 py-2 text-sm font-medium text-black-800
+                   bg-blue-100 rounded-full
+                   hover:bg-[#A8E070] hover:text-white
+                   transition-colors duration-200"
+    >
+        Main
+    </Link>
+
+    <Link
+        to="/test"
+        className="px-5 py-2 text-sm font-medium text-black-800
+                   bg-blue-100 rounded-full
+                   hover:bg-[#A8E070] hover:text-white
+                   transition-colors duration-200"
+    >
+        Test Page
+    </Link>
+
+</div>
+
+    <span className="text-xs font-medium px-3 py-1 bg-green-100 text-green-700 rounded-full">
+        System Ready
+    </span>
+</div>
         </header>
     )
 }

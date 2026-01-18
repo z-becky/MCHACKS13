@@ -12,3 +12,14 @@ body {
   overflow: hidden;
 }
 
+body {
+  @apply font-sans;
+}
+
+.bg-custom {
+  background-image: url('./public/images/bg.png'); /* relative to your CSS file */
+  background-size: cover;             /* cover the container */
+  background-position: center;        /* center the image */
+  background-repeat: no-repeat;
+}
+

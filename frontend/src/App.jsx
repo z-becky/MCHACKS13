@@ -162,10 +162,10 @@ export default function App() {
   }
 
   return (
-    <div className="h-screen w-screen flex flex-col">
+    <div className="h-screen w-screen flex flex-col bg-custom">
       <Header />
 
-      <main className="flex-1 w-full flex overflow-hidden bg-custom bg-blue-300/30 bg-blend-soft-light">
+      <main className="flex-1 w-full flex overflow-hidden bg-blue-300/30 bg-blend-soft-light">
         {/* Left: Upload Zone */}
         <div className="w-1/2 h-full flex items-center justify-center transition duration-500 ease-in-out">
         <div className="w-full h-full flex items-center justify-center">

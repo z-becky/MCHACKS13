@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import Header from './components/Header'
 import Footer from './components/Footer'
 
-function CloudUploadIcon({ className = 'w-12 h-12 text-gray-400' }) {
+function CloudUploadIcon({ className = 'w-12 h-12 text-blue-800' }) {
   return (
     <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" xmlns="http://www.w3.org/2000/svg">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 16a4 4 0 010-8 5 5 0 019.9.9A3.5 3.5 0 0119.5 12H18" />
@@ -170,14 +170,14 @@ export default function App() {
         <div className="w-1/2 h-full flex items-center justify-center transition duration-500 ease-in-out">
         <div className="w-full h-full flex items-center justify-center">
           <div
-            className={`w-11/12 h-3/4 rounded-lg flex flex-col items-center justify-center border-2 border-line p-6 transition-colors ${dragOver ? 'border-orange-400 bg-orange-50' : 'border-gray-300 bg-white/80'}`}
+            className={`w-11/12 h-3/4 rounded-lg flex flex-col items-center justify-center border-2 border-line p-6 transition-colors ${dragOver ? 'border-orange-400 bg-orange-50' : 'border-blue-300 bg-white/80'}`}
             onDragOver={(e) => { e.preventDefault(); setDragOver(true) }}
             onDragLeave={() => setDragOver(false)}
             onDrop={onDrop}
           >
                                 {videoSrc ? (
               <div
-                className="relative w-full h-full"
+                className="relative w-full h-[90%]"
                 onPointerDown={handlePointerDown}
                 onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerUp}
@@ -188,7 +188,7 @@ export default function App() {
                   key={videoSrc}
                   src={videoSrc}
                   controls
-                  className="w-full h-full object-contain rounded"
+                  className="w-full h-[90%] object-contain rounded"
                 />
                 <canvas
                   ref={overlayCanvasRef}
@@ -198,14 +198,14 @@ export default function App() {
               </div>
             ) : (
               <div className="flex flex-col items-center">
-            <CloudUploadIcon className={dragOver ? 'w-16 h-16 text-orange-500' : 'w-16 h-16 text-gray-400'} />
-            <p className="mt-4 text-gray-700">Drag & drop an MP4 file here</p>
-            <p className="mt-1 text-sm text-gray-400">or</p>
+            <CloudUploadIcon className={dragOver ? 'w-16 h-16 text-orange-500' : 'w-16 h-16 text-blue-800'} />
+            <p className="mt-4 text-blue-800">Drag & drop an MP4 file here</p>
+            <p className="mt-1 text-sm text-blue-300">or</p>
             <label className="mt-3 cursor-pointer inline-flex items-center px-4 py-2 bg-orange-500 text-white rounded-md hover:bg-orange-600 transform transition-transform duration-150 hover:scale-95">
               <input type="file" accept="video/mp4" onChange={onFileChange} className="hidden" />
               Upload a video
             </label>
-            <div className="mt-4 text-xs text-gray-400">Accepted: MP4 — Max size: 500MB</div>
+            <div className="mt-4 text-xs text-blue-800">Accepted: MP4 — Max size: 500MB</div>
             </div>
 )}
             {videoSrc && (
@@ -213,25 +213,25 @@ export default function App() {
                 <div className="flex gap-3">
                   <button
                     onClick={() => { setVideoSrc(''); setVideoFile(null); setOutputVideoSrc(''); clearOverlay() }}
-                    className="px-4 py-2 text-sm font-semibold text-gray-500 hover:text-red-500"
+                    className="px-4 py-2 text-sm font-semibold text-blue-500 hover:text-red-500"
                   >
                     Remove
                   </button>
                   <button
                     onClick={handleProcess}
                     disabled={isProcessing}
-                    className={`px-5 py-2 rounded-md text-white font-semibold ${isProcessing ? 'bg-gray-400' : 'bg-orange-500 hover:bg-orange-600'}`}
+                    className={`px-5 py-2 rounded-md text-white font-semibold ${isProcessing ? 'bg-blue-400' : 'bg-orange-500 hover:bg-orange-600'}`}
                   >
                     {isProcessing ? 'PROCESSING...' : 'RUN TRACKING'}
                   </button>
                   <button
                     onClick={clearOverlay}
-                    className="px-4 py-2 text-sm font-semibold text-gray-600 hover:text-orange-600"
+                    className="px-4 py-2 text-sm font-semibold text-blue-600 hover:text-orange-600"
                   >
                     Clear Drawing
                   </button>
                 </div>
-                <p className="text-xs text-gray-500">Draw on the first frame before running tracking.</p>
+                <p className="px-5 text-m text-red-800 center">Draw on the first frame before running tracking...</p>
               </div>
             )}
           </div>
@@ -241,7 +241,7 @@ export default function App() {
         {/* Right Output Zone and Tool Description*/}
                 {/* Right: Output Zone */}
         <div className="w-1/2 h-full flex items-center justify-center">
-          <div className={`w-10/12 max-w-lg h-2/3 rounded-lg flex flex-col items-center justify-center p-3 ${outputVideoSrc ? 'border-2 border-gray-300 bg-white/80' : 'bg-white-0'}`}>
+          <div className={`w-full max-w-50rem h-3/4 rounded-lg flex flex-col items-center justify-center p-3 ${outputVideoSrc ? 'border-2 border-blue-300 bg-white/80' : 'bg-white-0'}`}>
             {outputVideoSrc ? (
               <>
                 <video
@@ -249,10 +249,10 @@ export default function App() {
                   key={outputVideoSrc}
                   src={outputVideoSrc}
                   controls
-                  className="w-full max-h-96 object-contain rounded"
+                  className="w-full h-[90%] object-contain rounded"
                 />
                 <div className="mt-2 w-full flex flex-col items-center gap-1 px-3 py-1">
-                  <label className="text-gray-700 text-xs font-semibold">Speed: {playbackSpeed.toFixed(1)}x</label>
+                  <label className="text-blue-700 text-xs font-semibold">Speed: {playbackSpeed.toFixed(1)}x</label>
                   <input
                     type="range"
                     min="0.25"
@@ -262,7 +262,7 @@ export default function App() {
                     onChange={handleSpeedChange}
                     className="w-full h-1.5 bg-orange-300 rounded-lg appearance-none cursor-pointer accent-orange-500"
                   />
-                  <div className="text-gray-600 text-xs flex justify-between w-full text-center">
+                  <div className="text-blue-600 text-xs flex justify-between w-full text-center">
                     <span>0.25x</span>
                     <span>0.5x</span>
                     <span>1x</span>
@@ -272,7 +272,7 @@ export default function App() {
                 </div>
               </>
             ) : (
-            <div className="text-left text-gray-700 drop-shadow-lg">
+            <div className="text-left text-blue-700 drop-shadow-lg">
               <p className="text-3xl text-white font-semibold leading-tight">
                 Motion Tracked Annotation
               </p>

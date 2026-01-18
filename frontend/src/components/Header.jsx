@@ -12,7 +12,7 @@ export default function Header() {
     <div className="ml-auto flex items-center gap-4">
     <Link
         to="/"
-        className="relative px-5 py-2 text-sm font-medium text-gray-500
+        className="relative px-5 py-2 text-sm font-medium text-blue-800
            transition-colors duration-200
            after:content-[''] after:absolute after:left-0 after:bottom-[-4px]
            after:w-0 after:h-[2px] after:bg-gray-500
@@ -26,7 +26,7 @@ export default function Header() {
 
     <Link
         to="/test"
-        className="relative px-5 py-2 text-sm font-medium text-gray-500
+        className="relative px-5 py-2 text-sm font-medium text-blue-800
             transition-colors duration-200
             after:content-[''] after:absolute after:left-0 after:bottom-[-4px]
             after:w-0 after:h-[2px] after:bg-gray-500

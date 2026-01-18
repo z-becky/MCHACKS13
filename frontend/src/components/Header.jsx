@@ -3,18 +3,17 @@ import { Link } from 'react-router-dom'
 
 export default function Header() {
     return (
-        <header className="w-full bg-white/90 backdrop-blur-sm border-b border-gray-200 h-16 flex items-center px-6 shadow-sm sticky top-0 z-50">
+        <header className="w-full h-30 bg-white/80 backdrop-blur-sm border-b border-gray-200 h-16 flex items-center px-6 shadow-sm sticky top-0 z-50">
             <div className="flex items-center gap-3">
-                {/* Replace 'logo.png' with your actual filename */}
-                <img src="/images/logo.png" alt="MTASolulu Logo" className="h-10 w-auto object-contain" />
+                <img src="/images/logo.png" alt="MTASolulu Logo" className="h-20 w-auto object-contain" />
             </div>
             <div className="ml-auto flex items-center gap-4">
     <div className="ml-auto flex items-center gap-4">
     <Link
         to="/"
-        className="px-5 py-2 text-sm font-medium text-black-800
+        className="px-5 py-2 text-sm font-medium text-gray-500
                    bg-blue-100 rounded-full
-                   hover:bg-[#A8E070] hover:text-white
+                   hover:bg-orange-500 hover:text-white
                    transition-colors duration-200"
     >
         Main
@@ -22,9 +21,9 @@ export default function Header() {
 
     <Link
         to="/test"
-        className="px-5 py-2 text-sm font-medium text-black-800
+        className="px-5 py-2 text-sm font-medium text-gray-500
                    bg-blue-100 rounded-full
-                   hover:bg-[#A8E070] hover:text-white
+                   hover:bg-orange-500 hover:text-white
                    transition-colors duration-200"
     >
         Test Page

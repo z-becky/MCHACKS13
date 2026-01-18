@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import Header from './components/Header'
 import Footer from './components/Footer'
 
@@ -13,28 +13,22 @@ function CloudUploadIcon({ className = 'w-12 h-12 text-gray-400' }) {
 
 export default function App() {
   const [videoSrc, setVideoSrc] = useState('')
+  const [videoFile, setVideoFile] = useState(null)
   const [dragOver, setDragOver] = useState(false)
-  const [showOutput, setShowOutput] = useState(false)
+  const [isProcessing, setIsProcessing] = useState(false)
   const [outputVideoSrc, setOutputVideoSrc] = useState('')
+  const [isDrawing, setIsDrawing] = useState(false)
+  const [lastPoint, setLastPoint] = useState(null)
+  const [playbackSpeed, setPlaybackSpeed] = useState(1)
 
-      // Check if there is a valid video source and process video right when it is uploaded
-    useEffect(() => { if (showOutput && videoSrc) {
-    if (!videoSrc) {
-      // use placeholder video
-      console.log('No video source available')
-    } else {
-      // Simulate processing: could call API here
-      console.log('Processing started for the selected video')
-      setOutputVideoSrc('https://www.w3schools.com/html/mov_bbb.mp4')
-    }
-  }
-}, [showOutput, videoSrc])
+  const videoRef = useRef(null)
+  const overlayCanvasRef = useRef(null)
+  const outputVideoRef = useRef(null)
 
   const onDrop = useCallback((e) => {
     e.preventDefault()
     setDragOver(false)
     // Hidden output for the landing page, when file has yet to be uploaded
-    setShowOutput(false)
     const dt = e.dataTransfer
     if (!dt || !dt.files || dt.files.length === 0) return
     const file = dt.files[0]
@@ -44,6 +38,8 @@ export default function App() {
     }
     const url = URL.createObjectURL(file)
     setVideoSrc(url)
+    setVideoFile(file)
+    setOutputVideoSrc('')
   }, [])
 
   const onFileChange = (e) => {
@@ -52,7 +48,117 @@ export default function App() {
     if (!file.type.startsWith('video/mp4')) return
     const url = URL.createObjectURL(file)
     setVideoSrc(url)
-    setShowOutput(true)
+    setVideoFile(file)
+    setOutputVideoSrc('')
+  }
+
+  useEffect(() => {
+    const videoEl = videoRef.current
+    const canvasEl = overlayCanvasRef.current
+    if (!videoEl || !canvasEl) return
+    const handleLoaded = () => {
+      canvasEl.width = videoEl.videoWidth
+      canvasEl.height = videoEl.videoHeight
+      const ctx = canvasEl.getContext('2d')
+      ctx?.clearRect(0, 0, canvasEl.width, canvasEl.height)
+    }
+    videoEl.addEventListener('loadedmetadata', handleLoaded)
+    return () => videoEl.removeEventListener('loadedmetadata', handleLoaded)
+  }, [videoSrc])
+
+  const handleSpeedChange = (e) => {
+    const speed = parseFloat(e.target.value)
+    setPlaybackSpeed(speed)
+    if (outputVideoRef.current) {
+      outputVideoRef.current.playbackRate = speed
+    }
+  }
+
+  const clearOverlay = () => {
+    const canvas = overlayCanvasRef.current
+    if (canvas) {
+      const ctx = canvas.getContext('2d')
+      ctx?.clearRect(0, 0, canvas.width, canvas.height)
+    }
+  }
+
+  const handleProcess = async () => {
+    if (!videoFile) {
+      alert('Please upload an MP4 first')
+      return
+    }
+
+    setIsProcessing(true)
+    try {
+      const formData = new FormData()
+      formData.append('video', videoFile, videoFile.name || 'input.mp4')
+
+      const canvas = overlayCanvasRef.current
+      if (!canvas) throw new Error('Overlay canvas missing')
+      const overlayBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
+      if (!overlayBlob) throw new Error('Failed to create overlay blob')
+      formData.append('overlay', overlayBlob, 'overlay.png')
+
+      const response = await fetch('http://localhost:5001/track-video', {
+        method: 'POST',
+        body: formData,
+      })
+
+      if (!response.ok) {
+        const maybeJson = await response.json().catch(() => null)
+        const msg = maybeJson?.error || response.statusText
+        throw new Error(msg)
+      }
+
+      const blob = await response.blob()
+      const url = URL.createObjectURL(blob)
+      setOutputVideoSrc(url)
+    } catch (err) {
+      console.error('Tracking failed:', err)
+      alert('Tracking failed: ' + err.message)
+    } finally {
+      setIsProcessing(false)
+    }
+  }
+
+  const pointerPosToVideoCoords = (evt) => {
+    const videoEl = videoRef.current
+    const canvasEl = overlayCanvasRef.current
+    if (!videoEl || !canvasEl) return null
+    const rect = canvasEl.getBoundingClientRect()
+    const x = evt.clientX - rect.left
+    const y = evt.clientY - rect.top
+    const scaleX = videoEl.videoWidth / rect.width
+    const scaleY = videoEl.videoHeight / rect.height
+    return { x: x * scaleX, y: y * scaleY }
+  }
+
+  const handlePointerDown = (evt) => {
+    const pos = pointerPosToVideoCoords(evt)
+    if (!pos) return
+    setIsDrawing(true)
+    setLastPoint(pos)
+  }
+
+  const handlePointerMove = (evt) => {
+    if (!isDrawing) return
+    const pos = pointerPosToVideoCoords(evt)
+    if (!pos || !lastPoint) return
+    const ctx = overlayCanvasRef.current?.getContext('2d')
+    if (!ctx) return
+    ctx.strokeStyle = '#f2ab68'
+    ctx.lineWidth = 4
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(lastPoint.x, lastPoint.y)
+    ctx.lineTo(pos.x, pos.y)
+    ctx.stroke()
+    setLastPoint(pos)
+  }
+
+  const handlePointerUp = () => {
+    setIsDrawing(false)
+    setLastPoint(null)
   }
 
   return (
@@ -61,7 +167,7 @@ export default function App() {
 
       <main className="flex-1 w-full flex overflow-hidden bg-custom bg-blue-300/30 bg-blend-soft-light">
         {/* Left: Upload Zone */}
-        <div className={`${showOutput ? 'w-1/2' : 'w-1/2'} h-full flex items-center justify-center transition duration-500 ease-in-out`}>
+        <div className="w-1/2 h-full flex items-center justify-center transition duration-500 ease-in-out">
         <div className="w-full h-full flex items-center justify-center">
           <div
             className={`w-11/12 h-3/4 rounded-lg flex flex-col items-center justify-center border-2 border-line p-6 transition-colors ${dragOver ? 'border-orange-400 bg-orange-50' : 'border-gray-300 bg-white/80'}`}
@@ -70,12 +176,26 @@ export default function App() {
             onDrop={onDrop}
           >
                                 {videoSrc ? (
-              <video
-                key={videoSrc}
-                src={videoSrc}
-                controls
-                className="w-full h-full object-contain rounded"
-              />
+              <div
+                className="relative w-full h-full"
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerUp}
+                onPointerLeave={handlePointerUp}
+              >
+                <video
+                  ref={videoRef}
+                  key={videoSrc}
+                  src={videoSrc}
+                  controls
+                  className="w-full h-full object-contain rounded"
+                />
+                <canvas
+                  ref={overlayCanvasRef}
+                  className="absolute inset-0"
+                  style={{ width: '100%', height: '100%', cursor: 'crosshair' }}
+                />
+              </div>
             ) : (
               <div className="flex flex-col items-center">
             <CloudUploadIcon className={dragOver ? 'w-16 h-16 text-orange-500' : 'w-16 h-16 text-gray-400'} />
@@ -88,6 +208,32 @@ export default function App() {
             <div className="mt-4 text-xs text-gray-400">Accepted: MP4 — Max size: 500MB</div>
             </div>
 )}
+            {videoSrc && (
+              <div className="mt-4 flex flex-col gap-2">
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => { setVideoSrc(''); setVideoFile(null); setOutputVideoSrc(''); clearOverlay() }}
+                    className="px-4 py-2 text-sm font-semibold text-gray-500 hover:text-red-500"
+                  >
+                    Remove
+                  </button>
+                  <button
+                    onClick={handleProcess}
+                    disabled={isProcessing}
+                    className={`px-5 py-2 rounded-md text-white font-semibold ${isProcessing ? 'bg-gray-400' : 'bg-orange-500 hover:bg-orange-600'}`}
+                  >
+                    {isProcessing ? 'PROCESSING...' : 'RUN TRACKING'}
+                  </button>
+                  <button
+                    onClick={clearOverlay}
+                    className="px-4 py-2 text-sm font-semibold text-gray-600 hover:text-orange-600"
+                  >
+                    Clear Drawing
+                  </button>
+                </div>
+                <p className="text-xs text-gray-500">Draw on the first frame before running tracking.</p>
+              </div>
+            )}
           </div>
         </div>
         </div>
@@ -95,22 +241,43 @@ export default function App() {
         {/* Right Output Zone and Tool Description*/}
                 {/* Right: Output Zone */}
         <div className="w-1/2 h-full flex items-center justify-center">
-          <div className={`w-11/12 max-w-3xl h-3/4 rounded-lg flex items-center justify-center p-4 ${showOutput ? 'border-2 border-gray-300 bg-white/80' : 'bg-white-0'}`}>
+          <div className={`w-10/12 max-w-lg h-2/3 rounded-lg flex flex-col items-center justify-center p-3 ${outputVideoSrc ? 'border-2 border-gray-300 bg-white/80' : 'bg-white-0'}`}>
             {outputVideoSrc ? (
-              <video
-                key={outputVideoSrc}
-                src={outputVideoSrc}
-                controls
-                className="w-full h-full object-contain rounded"
-              />
+              <>
+                <video
+                  ref={outputVideoRef}
+                  key={outputVideoSrc}
+                  src={outputVideoSrc}
+                  controls
+                  className="w-full max-h-96 object-contain rounded"
+                />
+                <div className="mt-2 w-full flex flex-col items-center gap-1 px-3 py-1">
+                  <label className="text-gray-700 text-xs font-semibold">Speed: {playbackSpeed.toFixed(1)}x</label>
+                  <input
+                    type="range"
+                    min="0.25"
+                    max="2"
+                    step="0.25"
+                    value={playbackSpeed}
+                    onChange={handleSpeedChange}
+                    className="w-full h-1.5 bg-orange-300 rounded-lg appearance-none cursor-pointer accent-orange-500"
+                  />
+                  <div className="text-gray-600 text-xs flex justify-between w-full text-center">
+                    <span>0.25x</span>
+                    <span>0.5x</span>
+                    <span>1x</span>
+                    <span>1.5x</span>
+                    <span>2x</span>
+                  </div>
+                </div>
+              </>
             ) : (
             <div className="text-left text-gray-700 drop-shadow-lg">
               <p className="text-3xl text-white font-semibold leading-tight">
                 Motion Tracked Annotation
               </p>
               <p className="text-lg mt-3 text-white leading-relaxed drop-shadow-md">
-                Our technology enables the identification of organs through a recognition system. 
-                Currently in beta, it will be integrated into high-performance smart glasses and used during surgical operations.
+                Upload a video, then hit RUN TRACKING to receive the processed MP4.
               </p>
               <div className="mt-8">
                 <a href="https://holoray.com/index.html" className="text-lg text-blue-800 hover:font-bold">About HoloRay</a>

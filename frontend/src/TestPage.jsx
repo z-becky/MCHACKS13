@@ -87,6 +87,7 @@ export default function TestPage() {
       const videoBlob = await fetch(videoSrc).then(r => r.blob())
       formData.append('video', videoBlob, 'medical_video.mp4')
       formData.append('model', 'echo')
+      formData.append('return_video', 'true')
 
       const response = await fetch('http://localhost:5000/api/process-video', {
         method: 'POST',
@@ -94,9 +95,13 @@ export default function TestPage() {
       })
 
       if (response.ok) {
-        const result = await response.json()
-        setProcessedResults(result)
-        alert("Echo detection complete!")
+        // Response should be a video file
+        const videoBlob = await response.blob()
+        const videoUrl = URL.createObjectURL(videoBlob)
+        
+        // Store the video URL for output display
+        setProcessedResults({ video: videoUrl })
+        alert("Echo detection complete! Playing annotated video...")
       } else {
         const errorData = await response.json()
         alert("Pipeline error: " + (errorData.error || response.statusText))
@@ -197,11 +202,10 @@ export default function TestPage() {
 
         <div className="w-1/2 h-full flex flex-col items-center justify-center bg-purple-100 p-8">
           <div className="w-full h-full bg-purple-900 rounded-3xl shadow-2xl flex flex-col items-center justify-center relative overflow-hidden border-8 border-purple-200">
-            {videoSrc && processedResults ? (
+            {videoSrc && processedResults?.video ? (
               <div className="relative w-full h-full flex flex-col items-center justify-center">
                 <div className="relative w-full flex-1 flex items-center justify-center min-h-0">
-                  <video ref={outputVideoRef} src={videoSrc} controls className="max-h-full max-w-full" onPlay={handleOutputPlay} />
-                  <canvas ref={canvasRef} className="absolute pointer-events-none" style={{width: '100%', height: '100%'}} />
+                  <video ref={outputVideoRef} src={processedResults.video} controls className="max-h-full max-w-full" />
                 </div>
                 <div className="mt-4 w-4/5 flex flex-col items-center gap-2 pb-4">
                   <label className="text-white text-sm font-semibold">Playback Speed: {playbackSpeed.toFixed(1)}x</label>

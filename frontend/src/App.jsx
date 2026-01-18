@@ -20,6 +20,8 @@ export default function App() {
   const [isDrawing, setIsDrawing] = useState(false)
   const [lastPoint, setLastPoint] = useState(null)
   const [playbackSpeed, setPlaybackSpeed] = useState(1)
+  // Added state to store coordinates
+  const [annotationPoints, setAnnotationPoints] = useState([])
 
   const videoRef = useRef(null)
   const overlayCanvasRef = useRef(null)
@@ -28,7 +30,6 @@ export default function App() {
   const onDrop = useCallback((e) => {
     e.preventDefault()
     setDragOver(false)
-    // Hidden output for the landing page, when file has yet to be uploaded
     const dt = e.dataTransfer
     if (!dt || !dt.files || dt.files.length === 0) return
     const file = dt.files[0]
@@ -40,6 +41,7 @@ export default function App() {
     setVideoSrc(url)
     setVideoFile(file)
     setOutputVideoSrc('')
+    setAnnotationPoints([]) // Clear points on new upload
   }, [])
 
   const onFileChange = (e) => {
@@ -50,6 +52,7 @@ export default function App() {
     setVideoSrc(url)
     setVideoFile(file)
     setOutputVideoSrc('')
+    setAnnotationPoints([]) // Clear points on new upload
   }
 
   useEffect(() => {
@@ -80,6 +83,7 @@ export default function App() {
       const ctx = canvas.getContext('2d')
       ctx?.clearRect(0, 0, canvas.width, canvas.height)
     }
+    setAnnotationPoints([]) // Clear the coordinate data
   }
 
   const handleProcess = async () => {
@@ -92,6 +96,12 @@ export default function App() {
     try {
       const formData = new FormData()
       formData.append('video', videoFile, videoFile.name || 'input.mp4')
+
+      // Added: Append coordinates as a JSON string to the request
+      formData.append('annotations', JSON.stringify({
+        filename: videoFile.name,
+        points: annotationPoints
+      }))
 
       const canvas = overlayCanvasRef.current
       if (!canvas) throw new Error('Overlay canvas missing')
@@ -138,6 +148,8 @@ export default function App() {
     if (!pos) return
     setIsDrawing(true)
     setLastPoint(pos)
+    // Save start point
+    setAnnotationPoints(prev => [...prev, { x: pos.x, y: pos.y }])
   }
 
   const handlePointerMove = (evt) => {
@@ -153,6 +165,9 @@ export default function App() {
     ctx.moveTo(lastPoint.x, lastPoint.y)
     ctx.lineTo(pos.x, pos.y)
     ctx.stroke()
+
+    // Added: Save moving points to the dictionary
+    setAnnotationPoints(prev => [...prev, { x: pos.x, y: pos.y }])
     setLastPoint(pos)
   }
 
@@ -166,7 +181,6 @@ export default function App() {
       <Header />
 
       <main className="flex-1 w-full flex overflow-hidden bg-blue-300/30 bg-blend-soft-light">
-        {/* Left: Upload Zone */}
         <div className="w-1/2 h-full flex items-center justify-center transition duration-500 ease-in-out">
         <div className="w-full h-full flex items-center justify-center">
           <div
@@ -175,7 +189,7 @@ export default function App() {
             onDragLeave={() => setDragOver(false)}
             onDrop={onDrop}
           >
-                                {videoSrc ? (
+            {videoSrc ? (
               <div
                 className="relative w-full h-[90%]"
                 onPointerDown={handlePointerDown}
@@ -238,8 +252,6 @@ export default function App() {
         </div>
         </div>
 
-        {/* Right Output Zone and Tool Description*/}
-                {/* Right: Output Zone */}
         <div className="w-1/2 h-full flex items-center justify-center">
           <div className={`w-full max-w-50rem h-3/4 rounded-lg flex flex-col items-center justify-center p-3 ${outputVideoSrc ? 'border-2 border-blue-300 bg-white/80' : 'bg-white-0'}`}>
             {outputVideoSrc ? (

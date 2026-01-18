@@ -1,14 +1,26 @@
 import cv2
 import numpy as np
+import os
 
-#variables
-VIDEO_PATH = 0  # 0 for webcam, or "video.mp4" - path to video file
+# ----------------------------
+# INPUT / OUTPUT
+# ----------------------------
+VIDEO_PATH = "input.mp4"          # <-- put your video filename here
+OUTPUT_PATH = "output_tracked.mp4" # <-- output video file
+
+# ----------------------------
+# Tracking feature settings
+# ----------------------------
 MAX_CORNERS = 800
 QUALITY = 0.01
 MIN_DIST = 8
 
-DRAW_COLOR = (242, 171, 104)  # red in BGR
+# ----------------------------
+# Drawing settings
+# ----------------------------
+DRAW_COLOR = (242, 171, 104)   # red (BGR)
 DRAW_THICKNESS = 4
+BLEND_ALPHA = 0.85
 
 # ----------------------------
 # Mouse drawing state
@@ -17,24 +29,25 @@ drawing = False
 last_pt = None
 
 def on_mouse(event, x, y, flags, param):
+    """Draws into base_overlay (base-frame coordinates)."""
     global drawing, last_pt
-    base_overlay = param["base_overlay"]  # overlay in base-frame coordinates
+    base_overlay = param["base_overlay"]
 
-    if event == cv2.EVENT_LBUTTONDOWN: # When we press left click, it will start the drawing
+    if event == cv2.EVENT_LBUTTONDOWN:
         drawing = True
         last_pt = (x, y)
 
-    elif event == cv2.EVENT_MOUSEMOVE and drawing: # When we move the mouse with left button pressed, it will draw
+    elif event == cv2.EVENT_MOUSEMOVE and drawing:
         if last_pt is not None:
             cv2.line(base_overlay, last_pt, (x, y), DRAW_COLOR, DRAW_THICKNESS, cv2.LINE_AA)
             last_pt = (x, y)
 
-    elif event == cv2.EVENT_LBUTTONUP: # When we release left click, it will stop the drawing
+    elif event == cv2.EVENT_LBUTTONUP:
         drawing = False
         last_pt = None
 
 
-def good_features(gray): # Detect good features to track in the given grayscale image // This applies somethimes for images with colours
+def good_features(gray):
     pts = cv2.goodFeaturesToTrack(
         gray,
         maxCorners=MAX_CORNERS,
@@ -46,15 +59,11 @@ def good_features(gray): # Detect good features to track in the given grayscale 
     return pts
 
 
-def draw_overlay_on_frame(frame, overlay_warped, alpha=0.85): # Draw above the frame the warped overlay
-    """
-    overlay_warped is a BGR image same size as frame, containing drawn strokes.
-    We blend only where overlay is non-zero.
-    """
+def draw_overlay_on_frame(frame, overlay_warped, alpha=0.85):
+    """Blend overlay onto frame only where overlay has pixels."""
     mask = cv2.cvtColor(overlay_warped, cv2.COLOR_BGR2GRAY)
     _, mask = cv2.threshold(mask, 1, 255, cv2.THRESH_BINARY)
 
-    # alpha blend
     blended = frame.copy()
     overlay_part = cv2.addWeighted(frame, 1 - alpha, overlay_warped, alpha, 0)
     blended[mask > 0] = overlay_part[mask > 0]
@@ -62,46 +71,63 @@ def draw_overlay_on_frame(frame, overlay_warped, alpha=0.85): # Draw above the f
 
 
 def main():
+    if not os.path.exists(VIDEO_PATH):
+        raise FileNotFoundError(f"Video not found: {VIDEO_PATH}")
+
     cap = cv2.VideoCapture(VIDEO_PATH)
     if not cap.isOpened():
-        raise RuntimeError("Could not open video/camera.")
+        raise RuntimeError("Could not open the video file.")
 
-    # Read first frame as the "base" surface coordinate
+    fps = cap.get(cv2.CAP_PROP_FPS)
+    if fps <= 0:
+        fps = 30  # fallback
+
+    # Read first frame as base
     ok, base_frame = cap.read()
     if not ok:
-        raise RuntimeError("Could not read first frame.")
+        raise RuntimeError("Could not read first frame from video.")
 
-    base_frame = cv2.resize(base_frame, (0, 0), fx=1.0, fy=1.0)
+    h, w = base_frame.shape[:2]
     base_gray = cv2.cvtColor(base_frame, cv2.COLOR_BGR2GRAY)
 
-    # Overlay stored in base-frame coordinates (what you draw on)
+    # Overlay stored in base-frame coordinates
     base_overlay = np.zeros_like(base_frame, dtype=np.uint8)
 
-    # Initial tracking points in the base frame
+    # Initial tracking points in base frame
     base_pts = good_features(base_gray)
     if base_pts is None or len(base_pts) < 20:
-        raise RuntimeError("Not enough features to track. Try better lighting/texture or a different view.")
+        raise RuntimeError("Not enough features to track in the first frame.")
 
-    # Set up drawing window
+    # Video writer
+    fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+    writer = cv2.VideoWriter(OUTPUT_PATH, fourcc, fps, (w, h))
+    if not writer.isOpened():
+        raise RuntimeError("Could not open video writer. Try a different codec/container.")
+
+    # Windows
     state = {"base_overlay": base_overlay}
     cv2.namedWindow("Base (Draw here)")
     cv2.setMouseCallback("Base (Draw here)", on_mouse, state)
+    cv2.namedWindow("Tracked Output")
 
     print("Controls:")
     print(" - Draw with LEFT mouse on 'Base (Draw here)' window.")
-    print(" - Press 'r' to re-anchor base to current frame (resets overlay & tracking).")
     print(" - Press 'c' to clear drawing.")
-    print(" - Press 'q' to quit.")
+    print(" - Press 'r' to re-anchor base to CURRENT frame (resets drawing).")
+    print(" - Press 'q' to quit early.")
+    print(f"Saving output to: {OUTPUT_PATH}")
+
+    base_frame_static = base_frame.copy()
 
     while True:
         ok, frame = cap.read()
         if not ok:
             break
 
-        frame = cv2.resize(frame, (base_frame.shape[1], base_frame.shape[0]))
+        frame = cv2.resize(frame, (w, h))
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
 
-        # Track base points into current frame (optical flow)
+        # Track points from base to current (optical flow)
         curr_pts, st, err = cv2.calcOpticalFlowPyrLK(
             base_gray, gray, base_pts, None,
             winSize=(21, 21),
@@ -109,73 +135,66 @@ def main():
             criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 30, 0.01)
         )
 
-        if curr_pts is None:
+        if curr_pts is None or st is None:
             curr_pts = np.empty((0, 1, 2), dtype=np.float32)
             st = np.empty((0, 1), dtype=np.uint8)
 
-        # Keep only good tracks
         good_base = base_pts[st.flatten() == 1]
         good_curr = curr_pts[st.flatten() == 1]
 
-        # Estimate homography from base -> current
+        # Homography base -> current
         H = None
         if len(good_base) >= 20:
             H, inliers = cv2.findHomography(good_base, good_curr, cv2.RANSAC, 4.0)
 
-        # Warp the overlay using H and blend onto the current frame
         if H is not None:
-            overlay_warped = cv2.warpPerspective(base_overlay, H, (frame.shape[1], frame.shape[0]))
-            output = draw_overlay_on_frame(frame, overlay_warped, alpha=0.85)
-
-            # (Optional) show tracked points
-            for p in good_curr.reshape(-1, 2)[::15]:
-                cv2.circle(output, (int(p[0]), int(p[1])), 2, (0, 255, 0), -1)
-
+            overlay_warped = cv2.warpPerspective(base_overlay, H, (w, h))
+            output = draw_overlay_on_frame(frame, overlay_warped, alpha=BLEND_ALPHA)
         else:
-            # If homography fails, just show frame (or last known overlay if you prefer)
             output = frame.copy()
-            cv2.putText(output, "Tracking lost (not enough inliers).", (20, 40),
+            cv2.putText(output, "Tracking lost.", (20, 40),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 255), 2)
 
-        # Show base window for drawing
-        base_preview = base_frame.copy()
-        base_preview = draw_overlay_on_frame(base_preview, base_overlay, alpha=0.85)
+        # Show base preview (what you're drawing on)
+        base_preview = draw_overlay_on_frame(base_frame_static.copy(), base_overlay, alpha=BLEND_ALPHA)
         cv2.putText(base_preview, "Draw here (base frame)", (20, 40),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
 
         cv2.imshow("Base (Draw here)", base_preview)
         cv2.imshow("Tracked Output", output)
 
-        key = cv2.waitKey(1) & 0xFF
+        # Write output frame
+        writer.write(output)
 
+        key = cv2.waitKey(1) & 0xFF
         if key == ord('q'):
             break
 
-        # Clear overlay
         if key == ord('c'):
             base_overlay[:] = 0
 
-        # Re-anchor base to current frame (resets overlay & points)
         if key == ord('r'):
+            # Re-anchor base to current frame (reset overlay + points)
             base_frame = frame.copy()
+            base_frame_static = base_frame.copy()
             base_gray = gray.copy()
             base_overlay[:] = 0
             base_pts = good_features(base_gray)
             if base_pts is None or len(base_pts) < 20:
-                print("Re-anchor failed: not enough features.")
+                print("Re-anchor failed: not enough features in this frame.")
             else:
                 print("Re-anchored base frame.")
 
-        # If tracking points get too low, refresh them (still in base frame)
-        # (This keeps base stable; for long videos you may want a more advanced re-detection strategy.)
+        # If too few good points, refresh features on base frame
         if len(good_base) < 40:
-            # try to re-detect features on base frame
             base_pts_new = good_features(base_gray)
             if base_pts_new is not None and len(base_pts_new) >= 20:
                 base_pts = base_pts_new
 
     cap.release()
+    writer.release()
     cv2.destroyAllWindows()
+    print("Done. Output saved:", OUTPUT_PATH)
 
 
 if __name__ == "__main__":

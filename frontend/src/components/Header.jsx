@@ -21,7 +21,7 @@ export default function Header() {
 
 
     >
-        Main
+        Motion Tracked Annotation
     </Link>
 
     <Link
@@ -34,7 +34,7 @@ export default function Header() {
             hover:after:w-full"
 
     >
-        Test Page
+        Echo Detection
     </Link>
 
 </div>

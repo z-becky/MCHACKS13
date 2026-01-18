@@ -3,29 +3,36 @@ import { Link } from 'react-router-dom'
 
 export default function Header() {
     return (
-        <header className="w-full bg-white/90 backdrop-blur-sm border-b border-gray-200 h-16 flex items-center px-6 shadow-sm sticky top-0 z-50">
+        <header className="w-full bg-white/80 backdrop-blur-sm border-b border-gray-200 h-30 flex items-center px-6 shadow-sm sticky top-0 z-50">
             <div className="flex items-center gap-3">
                 {/* Replace 'logo.png' with your actual filename */}
-                <img src="/images/logo.png" alt="MTASolulu Logo" className="h-10 w-auto object-contain" />
+                <img src="/images/logo.png" alt="MTASolulu Logo" className="h-20 w-auto object-contain" />
             </div>
             <div className="ml-auto flex items-center gap-4">
     <div className="ml-auto flex items-center gap-4">
     <Link
         to="/"
-        className="px-5 py-2 text-sm font-medium text-black-800
-                   bg-blue-100 rounded-full
-                   hover:bg-[#A8E070] hover:text-white
-                   transition-colors duration-200"
+        className="relative px-5 py-2 text-sm font-medium text-gray-500
+           transition-colors duration-200
+           after:content-[''] after:absolute after:left-0 after:bottom-[-4px]
+           after:w-0 after:h-[2px] after:bg-gray-500
+           after:transition-all after:duration-300
+           hover:after:w-full"
+
+
     >
         Main
     </Link>
 
     <Link
         to="/test"
-        className="px-5 py-2 text-sm font-medium text-black-800
-                   bg-blue-100 rounded-full
-                   hover:bg-[#A8E070] hover:text-white
-                   transition-colors duration-200"
+        className="relative px-5 py-2 text-sm font-medium text-gray-500
+            transition-colors duration-200
+            after:content-[''] after:absolute after:left-0 after:bottom-[-4px]
+            after:w-0 after:h-[2px] after:bg-gray-500
+            after:transition-all after:duration-300
+            hover:after:w-full"
+
     >
         Test Page
     </Link>

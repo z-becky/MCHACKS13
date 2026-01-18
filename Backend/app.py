@@ -1,16 +1,18 @@
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, send_file
 from flask_cors import CORS
 import cv2
 import os
 from pathlib import Path
 import tempfile
 import shutil
+import io
 
 # Set matplotlib to use non-interactive backend before importing ultralytics
 import matplotlib
 matplotlib.use('Agg')
 
 from ultralytics import YOLO
+from moviepy.video.io.ImageSequenceClip import ImageSequenceClip
 
 app = Flask(__name__)
 CORS(app)
@@ -131,6 +133,7 @@ def process_video():
         - video: Video file
         - model: Model name (echo, model2, model3, model4, or default)
         - frame_interval: (optional) Extract every nth frame, default=1
+        - return_video: (optional) If true, return annotated video; if false, return JSON (default: true)
     """
     try:
         # Check if video file is present
@@ -153,48 +156,159 @@ def process_video():
         # Get frame interval
         frame_interval = int(request.form.get('frame_interval', 1))
         
+        # Check if user wants video or JSON response
+        return_video = request.form.get('return_video', 'true').lower() == 'true'
+        
         # Create temporary directory for this processing session
         temp_dir = tempfile.mkdtemp()
         video_path = os.path.join(temp_dir, video_file.filename)
-        frames_dir = os.path.join(temp_dir, 'frames')
-        os.makedirs(frames_dir, exist_ok=True)
+        output_video_path = os.path.join(temp_dir, 'detected_output.mp4')
         
-        # Save uploaded video
-        video_file.save(video_path)
+        try:
+            # Save uploaded video
+            video_file.save(video_path)
+            
+            # Get model path
+            model_filename = AVAILABLE_MODELS[model_name]
+            model_path = os.path.join(MODELS_FOLDER, model_filename)
+            
+            # Check if custom model exists, otherwise use default YOLOv11n
+            if not os.path.exists(model_path):
+                print(f"Model {model_filename} not found, using default YOLOv11n")
+                model_path = 'yolo11n.pt'  # Will download automatically if not present
+            
+            # Load model
+            model = YOLO(model_path)
+            
+            if return_video:
+                # Process video and return annotated video
+                cap = cv2.VideoCapture(video_path)
+                fps = cap.get(cv2.CAP_PROP_FPS) or 25
+                width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+                height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+                
+                annotated_frames = []
+                frame_count = 0
+                processed_count = 0
+                
+                try:
+                    while True:
+                        ret, frame = cap.read()
+                        if not ret:
+                            break
+                        
+                        # Process every nth frame
+                        if frame_count % frame_interval == 0:
+                            try:
+                                # Run inference
+                                results = model(frame)
+                                
+                                # Draw detections on frame
+                                annotated_frame = frame.copy()
+                                
+                                for result in results:
+                                    if result.boxes is not None:
+                                        for box in result.boxes:
+                                            # Get coordinates
+                                            x1, y1, x2, y2 = box.xyxy[0].tolist()
+                                            x1, y1, x2, y2 = int(x1), int(y1), int(x2), int(y2)
+                                            
+                                            # Get confidence
+                                            conf = float(box.conf[0])
+                                            
+                                            # Get class name
+                                            class_name = result.names[int(box.cls[0])]
+                                            
+                                            # Draw bounding box (green)
+                                            cv2.rectangle(annotated_frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
+                                            
+                                            # Draw label
+                                            label = f"{class_name} {conf:.2f}"
+                                            label_size = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.6, 1)[0]
+                                            cv2.rectangle(annotated_frame, (x1, y1 - label_size[1] - 5), 
+                                                        (x1 + label_size[0], y1), (0, 255, 0), -1)
+                                            cv2.putText(annotated_frame, label, (x1, y1 - 5),
+                                                      cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 1)
+                                
+                                # Convert BGR to RGB for moviepy
+                                rgb_frame = cv2.cvtColor(annotated_frame, cv2.COLOR_BGR2RGB)
+                                annotated_frames.append(rgb_frame)
+                                processed_count += 1
+                            except Exception as frame_error:
+                                print(f"Error processing frame {frame_count}: {frame_error}")
+                                # Add unprocessed frame as fallback
+                                rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                                annotated_frames.append(rgb_frame)
+                        
+                        frame_count += 1
+                finally:
+                    cap.release()
+                
+                if not annotated_frames:
+                    return jsonify({'error': 'No frames processed from video'}), 500
+                
+                print(f"Writing {len(annotated_frames)} annotated frames to video at {fps} fps...")
+                
+                try:
+                    # Create video using moviepy
+                    clip = ImageSequenceClip(annotated_frames, fps=fps)
+                    clip.write_videofile(output_video_path, codec='libx264')
+                    clip.close()
+                except Exception as video_error:
+                    print(f"Error creating video: {video_error}")
+                    return jsonify({'error': f'Failed to create video: {str(video_error)}'}), 500
+                
+                # Verify output
+                if not os.path.exists(output_video_path) or os.path.getsize(output_video_path) == 0:
+                    return jsonify({'error': 'Failed to create output video - file is empty'}), 500
+                
+                print(f"Video created successfully: {os.path.getsize(output_video_path)} bytes")
+                
+                # Read and send video
+                with open(output_video_path, 'rb') as f:
+                    video_data = f.read()
+                
+                response_data = io.BytesIO(video_data)
+                response_data.seek(0)
+                
+                return send_file(
+                    response_data,
+                    mimetype='video/mp4',
+                    as_attachment=False,
+                    download_name='detected_output.mp4'
+                )
+            else:
+                # Extract frames and process (return JSON)
+                frames_dir = os.path.join(temp_dir, 'frames')
+                os.makedirs(frames_dir, exist_ok=True)
+                
+                print(f"Extracting frames from video...")
+                frame_paths = extract_frames(video_path, frames_dir, frame_interval)
+                print(f"Extracted {len(frame_paths)} frames")
+                
+                # Process frames with YOLO
+                print(f"Processing frames with {model_name} model...")
+                results = process_frames_with_yolo(frame_paths, model_path)
+                
+                return jsonify({
+                    'success': True,
+                    'model_used': model_name,
+                    'frames_processed': len(frame_paths),
+                    'results': results
+                })
         
-        # Extract frames
-        print(f"Extracting frames from video...")
-        frame_paths = extract_frames(video_path, frames_dir, frame_interval)
-        print(f"Extracted {len(frame_paths)} frames")
-        
-        # Get model path
-        model_filename = AVAILABLE_MODELS[model_name]
-        model_path = os.path.join(MODELS_FOLDER, model_filename)
-        
-        # Check if custom model exists, otherwise use default YOLOv11n
-        if not os.path.exists(model_path):
-            print(f"Model {model_filename} not found, using default YOLOv11n")
-            model_path = 'yolo11n.pt'  # Will download automatically if not present
-        
-        # Process frames with YOLO
-        print(f"Processing frames with {model_name} model...")
-        results = process_frames_with_yolo(frame_paths, model_path)
-        
-        # Clean up temporary directory
-        shutil.rmtree(temp_dir)
-        
-        return jsonify({
-            'success': True,
-            'model_used': model_name,
-            'frames_processed': len(frame_paths),
-            'results': results
-        })
+        finally:
+            # Clean up temporary directory
+            shutil.rmtree(temp_dir, ignore_errors=True)
     
     except Exception as e:
         # Clean up on error
         if 'temp_dir' in locals():
             shutil.rmtree(temp_dir, ignore_errors=True)
         
+        print(f"Error in process_video: {str(e)}")
+        import traceback
+        traceback.print_exc()
         return jsonify({'error': str(e)}), 500
 
 
@@ -236,12 +350,11 @@ def upload_model():
 @app.route('/process-tracking', methods=['POST'])
 def process_tracking():
     """
-    Object tracking endpoint for medical video analysis
+    Object tracking endpoint that returns an annotated video with Echo detections
     Expects:
         - video: Video file
-        - points: JSON array of {x, y} coordinates to track
     Returns:
-        - tracked_paths: Array of tracked point coordinates for each frame
+        - Annotated MP4 video with bounding boxes drawn
     """
     try:
         # Check if video file is present
@@ -256,77 +369,111 @@ def process_tracking():
         if not allowed_file(video_file.filename):
             return jsonify({'error': 'Invalid file type. Allowed: mp4, avi, mov, mkv'}), 400
         
-        # Get points to track
-        points_json = request.form.get('points', '[]')
-        import json
-        points = json.loads(points_json)
-        
-        if not points:
-            return jsonify({'error': 'No points provided for tracking'}), 400
-        
         # Create temporary directory for this processing session
         temp_dir = tempfile.mkdtemp()
         video_path = os.path.join(temp_dir, video_file.filename)
-        frames_dir = os.path.join(temp_dir, 'frames')
-        os.makedirs(frames_dir, exist_ok=True)
+        output_video_path = os.path.join(temp_dir, 'annotated_output.mp4')
         
-        # Save uploaded video
-        video_file.save(video_path)
-        
-        # Extract all frames
-        print(f"Extracting frames from video...")
-        frame_paths = extract_frames(video_path, frames_dir, frame_interval=1)
-        print(f"Extracted {len(frame_paths)} frames")
-        
-        # Load Echo model
-        model_path = os.path.join(MODELS_FOLDER, 'Echo.pt')
-        if not os.path.exists(model_path):
-            print(f"Echo.pt not found at {model_path}")
-            return jsonify({'error': f'Echo.pt model not found at {model_path}'}), 500
-        
-        model = YOLO(model_path)
-        
-        # Track points through frames using YOLO
-        tracked_paths = []
-        
-        for frame_path in frame_paths:
-            # Run inference with tracking
-            result = model(frame_path)
+        try:
+            # Save uploaded video
+            video_file.save(video_path)
             
-            # For now, store the detected points
-            # This is a placeholder - adjust based on how your Echo model outputs
-            frame_detections = []
+            # Load Echo model
+            model_path = os.path.join(MODELS_FOLDER, 'Echo.pt')
+            if not os.path.exists(model_path):
+                print(f"Echo.pt not found at {model_path}")
+                return jsonify({'error': f'Echo.pt model not found'}), 500
             
-            for r in result:
-                boxes = r.boxes
-                for box in boxes:
-                    # Store bounding box center as tracked point
-                    x1, y1, x2, y2 = box.xyxy[0].tolist()
-                    center_x = (x1 + x2) / 2
-                    center_y = (y1 + y2) / 2
-                    frame_detections.append([center_x, center_y])
+            model = YOLO(model_path)
             
-            # If no detections, use the original points as fallback
-            if not frame_detections:
-                frame_detections = [[p['x'], p['y']] for p in points]
+            # Read video to get properties
+            cap = cv2.VideoCapture(video_path)
+            fps = cap.get(cv2.CAP_PROP_FPS) or 25
+            width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+            height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
             
-            tracked_paths.append(frame_detections)
+            # Process frames and collect annotated frames
+            annotated_frames = []
+            frame_count = 0
+            
+            while True:
+                ret, frame = cap.read()
+                if not ret:
+                    break
+                
+                # Run inference
+                results = model(frame)
+                
+                # Draw detections on frame
+                annotated_frame = frame.copy()
+                
+                for result in results:
+                    if result.boxes is not None:
+                        for box in result.boxes:
+                            # Get coordinates
+                            x1, y1, x2, y2 = box.xyxy[0].tolist()
+                            x1, y1, x2, y2 = int(x1), int(y1), int(x2), int(y2)
+                            
+                            # Get confidence
+                            conf = float(box.conf[0])
+                            
+                            # Get class name
+                            class_name = result.names[int(box.cls[0])]
+                            
+                            # Draw bounding box (green)
+                            cv2.rectangle(annotated_frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
+                            
+                            # Draw label
+                            label = f"{class_name} {conf:.2f}"
+                            label_size = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.6, 1)[0]
+                            cv2.rectangle(annotated_frame, (x1, y1 - label_size[1] - 5), 
+                                        (x1 + label_size[0], y1), (0, 255, 0), -1)
+                            cv2.putText(annotated_frame, label, (x1, y1 - 5),
+                                      cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 1)
+                
+                # Convert BGR to RGB for moviepy
+                rgb_frame = cv2.cvtColor(annotated_frame, cv2.COLOR_BGR2RGB)
+                annotated_frames.append(rgb_frame)
+                frame_count += 1
+            
+            cap.release()
+            
+            if not annotated_frames:
+                return jsonify({'error': 'No frames processed from video'}), 500
+            
+            print(f"Writing {len(annotated_frames)} annotated frames to video...")
+            
+            # Create video using moviepy
+            clip = ImageSequenceClip(annotated_frames, fps=fps)
+            clip.write_videofile(output_video_path, codec='libx264')
+            clip.close()
+            
+            # Verify output
+            if not os.path.exists(output_video_path) or os.path.getsize(output_video_path) == 0:
+                return jsonify({'error': 'Failed to create output video'}), 500
+            
+            # Read and send video
+            with open(output_video_path, 'rb') as f:
+                video_data = f.read()
+            
+            response_data = io.BytesIO(video_data)
+            response_data.seek(0)
+            
+            return send_file(
+                response_data,
+                mimetype='video/mp4',
+                as_attachment=False,
+                download_name='annotated_output.mp4'
+            )
         
-        # Clean up temporary directory
-        shutil.rmtree(temp_dir)
-        
-        return jsonify({
-            'success': True,
-            'frames_processed': len(frame_paths),
-            'tracked_paths': tracked_paths
-        })
+        finally:
+            # Clean up temporary directory
+            shutil.rmtree(temp_dir, ignore_errors=True)
     
     except Exception as e:
-        # Clean up on error
-        if 'temp_dir' in locals():
-            shutil.rmtree(temp_dir, ignore_errors=True)
-        
         print(f"Error in process_tracking: {str(e)}")
+        import traceback
+        traceback.print_exc()
         return jsonify({'error': str(e)}), 500
 
 

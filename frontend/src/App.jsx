@@ -57,12 +57,12 @@ export default function App() {
     <div className="h-screen w-screen flex flex-col">
       <Header />
 
-      <main className="flex-1 w-full flex overflow-hidden">
+      <main className="flex-1 w-full flex overflow-hidden bg-custom">
         {/* Left: Upload Zone */}
         <div className={`${showOutput ? 'w-1/2' : 'w-full'} h-full flex items-center justify-center transition duration-500 ease-in-out`}>
         <div className="w-full h-full flex items-center justify-center">
           <div
-            className={`w-11/12 h-3/4 rounded-lg flex flex-col items-center justify-center border-2 border-dashed p-6 transition-colors ${dragOver ? 'border-orange-400 bg-orange-50' : 'border-gray-300 bg-white'}`}
+            className={`w-11/12 h-3/4 rounded-lg flex flex-col items-center justify-center border-2 border-dashed p-6 transition-colors ${dragOver ? 'border-orange-400 bg-orange-50' : 'border-gray-300 bg-white/80'}`}
             onDragOver={(e) => { e.preventDefault(); setDragOver(true) }}
             onDragLeave={() => setDragOver(false)}
             onDrop={onDrop}
@@ -92,8 +92,8 @@ export default function App() {
               />
             ) : (
               <div className="text-center text-gray-400">
-                <p className="text-lg">No video selected</p>
-                <p className="text-sm mt-2">Drop a file on the left or click "Choose a file"</p>
+                <p className="text-lg"></p>
+                <p className="text-sm mt-2"></p>
               </div>
             )}
           </div>

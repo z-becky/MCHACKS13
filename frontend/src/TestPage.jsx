@@ -41,7 +41,7 @@ export default function TestPage() {
 
         if (processedResults.results[frameIdx]) {
           ctx.clearRect(0, 0, canvas.width, canvas.height)
-          ctx.strokeStyle = '#9333EA'
+          ctx.strokeStyle = '#6733ea'
           ctx.lineWidth = 4
           ctx.fillStyle = 'rgba(147, 51, 234, 0.2)'
 
@@ -98,7 +98,7 @@ export default function TestPage() {
         // Response should be a video file
         const videoBlob = await response.blob()
         const videoUrl = URL.createObjectURL(videoBlob)
-        
+
         // Store the video URL for output display
         setProcessedResults({ video: videoUrl })
         alert("Echo detection complete! Playing annotated video...")
@@ -158,32 +158,32 @@ export default function TestPage() {
   }
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-purple-50 font-sans">
+    <div className="h-screen w-screen flex flex-col bg-blue-50 font-sans">
       <Header />
-      <div className="w-full bg-purple-600 text-white py-2 px-6 text-center font-bold text-sm">
+      <div className="w-full bg-blue-600 text-white py-2 px-6 text-center font-bold text-sm">
         🧪 TEST ENVIRONMENT - Experimental Features
       </div>
       <main className="flex-1 w-full flex overflow-hidden">
         <div className="w-1/2 h-full flex flex-col items-center justify-center p-8 border-r bg-white shadow-inner">
           {!videoSrc ? (
-            <div 
-              className={`w-full h-full rounded-3xl flex flex-col items-center justify-center border-2 border-dashed transition-all ${dragOver ? 'border-purple-600 bg-purple-50' : 'border-gray-300 bg-white'}`}
+            <div
+              className={`w-full h-full rounded-3xl flex flex-col items-center justify-center border-2 border-dashed transition-all ${dragOver ? 'border-blue-600 bg-blue-50' : 'border-gray-300 bg-white'}`}
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
             >
-              <CloudUploadIcon className={`w-20 h-20 mb-4 transition-colors ${dragOver ? 'text-purple-600' : 'text-slate-300'}`} />
-              <p className={`mb-4 text-sm font-semibold ${dragOver ? 'text-purple-600' : 'text-gray-500'}`}>
+              <CloudUploadIcon className={`w-20 h-20 mb-4 transition-colors ${dragOver ? 'text-blue-600' : 'text-slate-300'}`} />
+              <p className={`mb-4 text-sm font-semibold ${dragOver ? 'text-blue-600' : 'text-gray-500'}`}>
                 {dragOver ? 'Drop your video here' : 'Drag and drop your echo video here'}
               </p>
-              <label className="cursor-pointer px-6 py-2 bg-[#00004B] text-white rounded-full hover:bg-purple-900 transition-colors">
+              <label className="cursor-pointer px-6 py-2 bg-[#00004B] text-white rounded-full hover:bg-blue-900 transition-colors">
                 <input type="file" accept="video/*" onChange={onFileChange} className="hidden" />
                 or Select Video
               </label>
             </div>
           ) : (
             <div className="flex flex-col items-center w-full h-full justify-center">
-              <div className="relative inline-block rounded-xl overflow-hidden border-4 border-purple-600">
+              <div className="relative inline-block rounded-xl overflow-hidden border-4 border-blue-600">
                 <video ref={videoRef} src={videoSrc} className="max-h-[60vh]" controls />
               </div>
               <div className="mt-6 flex gap-4">
@@ -191,7 +191,7 @@ export default function TestPage() {
                 <button
                   onClick={handleProcess}
                   disabled={isProcessing}
-                  className={`px-10 py-3 rounded-full font-bold text-white shadow-xl ${isProcessing ? 'bg-gray-400' : 'bg-purple-600 hover:bg-purple-700 active:scale-95'}`}
+                  className={`px-10 py-3 rounded-full font-bold text-white shadow-xl ${isProcessing ? 'bg-gray-400' : 'bg-blue-600 hover:bg-blue-700 active:scale-95'}`}
                 >
                   {isProcessing ? 'PROCESSING...' : 'RUN ECHO DETECTION'}
                 </button>
@@ -200,8 +200,8 @@ export default function TestPage() {
           )}
         </div>
 
-        <div className="w-1/2 h-full flex flex-col items-center justify-center bg-purple-100 p-8">
-          <div className="w-full h-full bg-purple-900 rounded-3xl shadow-2xl flex flex-col items-center justify-center relative overflow-hidden border-8 border-purple-200">
+        <div className="w-1/2 h-full flex flex-col items-center justify-center bg-blue-100 p-8">
+          <div className="w-full h-full bg-blue-900 rounded-3xl shadow-2xl flex flex-col items-center justify-center relative overflow-hidden border-8 border-blue-200">
             {videoSrc && processedResults?.video ? (
               <div className="relative w-full h-full flex flex-col items-center justify-center">
                 <div className="relative w-full flex-1 flex items-center justify-center min-h-0">
@@ -216,7 +216,7 @@ export default function TestPage() {
                     step="0.25"
                     value={playbackSpeed}
                     onChange={handleSpeedChange}
-                    className="w-full h-2 bg-purple-700 rounded-lg appearance-none cursor-pointer accent-purple-400"
+                    className="w-full h-2 bg-blue-700 rounded-lg appearance-none cursor-pointer accent-blue-400"
                   />
                   <div className="text-white text-xs flex justify-between w-full text-center">
                     <span>0.25x</span>
